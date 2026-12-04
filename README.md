@@ -1,5 +1,34 @@
 # aws-organizations-tag-inventory
 
+> [!WARNING]
+> **This sample is archived and no longer maintained. Do not deploy it to production accounts.**
+
+## Security notice
+
+This repository is provided for reference only and does not receive updates or security fixes.
+
+### Known issue: unscoped write access to the central tag-inventory bucket
+
+The central stack creates an IAM role, `CentralStackPutTagInventoryRole` (`src/constructs/Central.ts`), that spoke accounts assume to write tag inventory results to the central S3 bucket. As written:
+
+- The role's trust policy allows any account in the AWS Organization to assume it. No conditions limit which accounts or principals can use it.
+- The role can write to any key in the tag-inventory bucket, not only a location for the calling account.
+- The records written by the spoke state machine do not carry a verified source account. The `owningAccountId` value is supplied by the writer.
+
+As a result, a principal in any member account that can assume the role can write forged or overwritten records into the central bucket, and the report cannot reliably attribute records to the account that wrote them. The role does not grant read access to the bucket.
+
+### If you have already deployed this sample
+
+- Treat the generated tag report as untrusted for compliance, chargeback, or security decisions.
+- Restrict the trust policy on `CentralStackPutTagInventoryRole` to the specific spoke account IDs or spoke role ARNs you expect, for example with an `aws:PrincipalArn` condition.
+- Scope `s3:PutObject` to a per-account prefix (for example using the `${aws:PrincipalAccount}` policy variable in the resource ARN) and update the spoke writer to use that prefix.
+- Enable CloudTrail S3 data events or S3 server access logging on the bucket so you can see which account wrote each object.
+- If you no longer need the solution, remove it using the CLI "Destroy" option for the Organization, Spoke, and Central stacks.
+
+### Reporting security issues
+
+If you discover a potential security issue in this project, notify AWS Security through the [vulnerability reporting page](https://aws.amazon.com/security/vulnerability-reporting/). Please do not create a public GitHub issue.
+
 This cdk project is an example of how a customer can generate a report on what tags exist and the resources they are applied to across their entire AWS organization.
 
 
